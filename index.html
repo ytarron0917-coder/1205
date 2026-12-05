@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>月度能量日曆 × 技術面否決權 | 量化玄學終端</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            bgBase: '#0f1117',
+            bgCard: '#181b24',
+            bgCardHover: '#1f2330',
+            borderDark: '#272c3a',
+            discordBlurple: '#5865F2'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0f1117;
+      color: #e2e8f0;
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+    }
+    /* 自訂暗黑捲軸 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f1117; }
+    ::-webkit-scrollbar-thumb { background: #2d3343; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* 能量等級發光微調 */
+    .badge-high { background: rgba(168, 85, 247, 0.18); border-color: rgba(168, 85, 247, 0.55); color: #d8b4fe; }
+    .badge-strong { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+    .badge-flat { background: rgba(34, 197, 94, 0.15); border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+    .badge-weak { background: rgba(148, 163, 184, 0.12); border-color: rgba(148, 163, 184, 0.35); color: #cbd5e1; }
+
+    .cell-selected {
+      box-shadow: 0 0 0 2px #5865F2, 0 0 18px rgba(88, 101, 242, 0.35);
+      transform: translateY(-1px);
+    }
+
+    input[type="range"] {
+      accent-color: #8b5cf6;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-purple-500/30 selection:text-purple-200 pb-12">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 border-b border-borderDark bg-bgBase/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-purple-900/40 text-lg">
+          🪬
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            日期優先｜月度能量與技術面否決權
+            <span id="dataSourceBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              連線中...
+            </span>
+          </h1>
+          <p class="text-xs text-slate-400">Dual-Gate 量化終端：Binance 即時量價風控 × 純 JS 紫微四化與天文月相引擎</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnOpenChartModal" class="px-3 py-2 rounded-xl bg-bgCard hover:bg-bgCardHover border border-borderDark text-xs sm:text-sm font-medium text-purple-300 transition flex items-center gap-1.5">
+          <span>🧭</span><span>標的紫微命盤</span>
+        </button>
+        <button id="btnToggleSettings" class="px-3 py-2 rounded-xl bg-bgCard hover:bg-bgCardHover border border-borderDark text-xs sm:text-sm font-medium text-slate-200 transition flex items-center gap-1.5">
+          <span>⚙️</span><span>參數微調</span>
+        </button>
+        <button id="btnCopyDiscord" class="px-3.5 py-2 rounded-xl bg-discordBlurple hover:bg-indigo-500 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-indigo-900/40 transition flex items-center gap-1.5">
+          <span>📋</span><span>複製 Discord 戰報</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容容器 -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
+
+    <!-- 模組 1：Binance 即時報價與技術面一票否決權面板 -->
+    <section class="rounded-2xl bg-bgCard border border-borderDark p-4 sm:p-5 shadow-xl">
+      <!-- 交易對切換與操作列 -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-borderDark">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">監控標的</span>
+          <button data-symbol="BTCUSDT" class="symbol-btn px-3 py-1.5 rounded-lg text-xs font-bold transition bg-purple-600 text-white shadow">BTCUSDT</button>
+          <button data-symbol="ETHUSDT" class="symbol-btn px-3 py-1.5 rounded-lg text-xs font-bold transition bg-bgBase text-slate-300 border border-borderDark hover:border-slate-500">ETHUSDT</button>
+          <button data-symbol="SOLUSDT" class="symbol-btn px-3 py-1.5 rounded-lg text-xs font-bold transition bg-bgBase text-slate-300 border border-borderDark hover:border-slate-500">SOLUSDT</button>
+          <button data-symbol="BNBUSDT" class="symbol-btn px-3 py-1.5 rounded-lg text-xs font-bold transition bg-bgBase text-slate-300 border border-borderDark hover:border-slate-500">BNBUSDT</button>
+          <div class="flex items-center bg-bgBase border border-borderDark rounded-lg overflow-hidden ml-1">
+            <input id="customSymbolInput" type="text" placeholder="自訂如 DOGEUSDT" class="bg-transparent px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none w-32 uppercase" />
+            <button id="btnCustomSymbol" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition">載入</button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btnToggleMock" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-bgBase border border-borderDark hover:border-purple-500/50 text-slate-300 transition">
+            切換模擬/即時
+          </button>
+          <button id="btnRefreshMarket" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-white transition flex items-center gap-1.5">
+            <span id="refreshIcon">🔄</span><span>刷新報價</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 即時數據卡片列 -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 my-4">
+        <div class="rounded-xl bg-bgBase/80 border border-borderDark p-3.5">
+          <div class="text-xs text-slate-400 flex items-center justify-between">
+            <span id="activeSymbolLabel">BTCUSDT 即時價</span>
+            <span id="ticker24hPct" class="font-mono font-semibold text-slate-300">--</span>
+          </div>
+          <div id="livePrice" class="text-xl sm:text-2xl font-mono font-bold text-white mt-1">--</div>
+        </div>
+
+        <div class="rounded-xl bg-bgBase/80 border border-borderDark p-3.5">
+          <div class="text-xs text-slate-400">上月月K快照</div>
+          <div id="prevMonthChange" class="text-xl sm:text-2xl font-mono font-bold mt-1">--</div>
+          <div id="prevMonthCandle" class="text-[11px] text-slate-400 mt-0.5">--</div>
+        </div>
+
+        <div class="rounded-xl bg-bgBase/80 border border-borderDark p-3.5">
+          <div class="text-xs text-slate-400">月線量比 (vs 6M均量)</div>
+          <div id="volRatioVal" class="text-xl sm:text-2xl font-mono font-bold text-amber-300 mt-1">--</div>
+          <div id="volRatioDesc" class="text-[11px] text-slate-400 mt-0.5">--</div>
+        </div>
+
+        <div class="rounded-xl bg-bgBase/80 border border-borderDark p-3.5">
+          <div class="text-xs text-slate-400">日線均線結構 (7/25/50)</div>
+          <div id="maStatus" class="text-lg sm:text-xl font-bold mt-1">--</div>
+          <div id="maDetail" class="text-[11px] font-mono text-slate-400 mt-0.5 truncate">--</div>
+        </div>
+
+        <div class="rounded-xl bg-bgBase/80 border border-borderDark p-3.5 col-span-2 lg:col-span-1">
+          <div class="text-xs text-slate-400">動能 RSI(14)</div>
+          <div class="flex items-baseline gap-3 mt-1">
+            <div>
+              <span class="text-[11px] text-slate-500">日線 </span>
+              <span id="dailyRsi" class="text-lg font-mono font-bold text-cyan-300">--</span>
+            </div>
+            <div>
+              <span class="text-[11px] text-slate-500">月線 </span>
+              <span id="monthlyRsi" class="text-lg font-mono font-bold text-purple-300">--</span>
+            </div>
+          </div>
+          <div id="rsiDesc" class="text-[11px] text-slate-400 mt-0.5">--</div>
+        </div>
+      </div>
+
+      <!-- 模擬模式快速測試列（僅在模擬模式顯示） -->
+      <div id="mockControlBar" class="hidden mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2 text-amber-200">
+          <span>🧪</span>
+          <span class="font-semibold">模擬行情測試模式</span>
+          <span class="text-amber-300/80 hidden sm:inline">（可自由調整數據測試否決權觸發）</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="flex items-center gap-1.5 text-slate-300">
+            上月漲跌%:
+            <input id="mockPrevPct" type="number" step="0.5" value="-24.07" class="w-20 bg-bgBase border border-borderDark rounded px-2 py-1 font-mono text-white" />
+          </label>
+          <label class="flex items-center gap-1.5 text-slate-300">
+            量比:
+            <input id="mockVolRatio" type="number" step="0.05" value="1.33" class="w-16 bg-bgBase border border-borderDark rounded px-2 py-1 font-mono text-white" />
+          </label>
+          <label class="flex items-center gap-1.5 text-slate-300">
+            均線:
+            <select id="mockMaState" class="bg-bgBase border border-borderDark rounded px-2 py-1 text-white">
+              <option value="chop" selected>均線震盪</option>
+              <option value="bear">空頭壓制</option>
+              <option value="bull">多頭排列</option>
+            </select>
+          </label>
+          <button id="btnApplyMock" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition">套用模擬</button>
+        </div>
+      </div>
+
+      <!-- 技術面一票否決權橫幅（Discord 戰報風格） -->
+      <div id="vetoBanner" class="rounded-xl p-4 border-l-4 transition-all">
+        <div class="flex items-start gap-3">
+          <div id="vetoIcon" class="text-xl mt-0.5">🛡️</div>
+          <div class="flex-1">
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span id="vetoTitle" class="text-sm font-bold tracking-wide">技術面風控判定中...</span>
+              <span id="vetoTag" class="text-[11px] font-bold px-2 py-0.5 rounded-md">計算中</span>
+            </div>
+            <p id="vetoMessage" class="text-sm leading-relaxed text-slate-200"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 折疊設定抽屜：權重參數與否決權門檻微調 -->
+    <section id="settingsPanel" class="hidden rounded-2xl bg-bgCard border border-purple-500/40 p-4 sm:p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-4 pb-3 border-b border-borderDark">
+        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+          <span>⚙️</span> 能量權重與技術面否決門檻設定（即時重算）
+        </h2>
+        <button id="btnResetWeights" class="text-xs text-purple-400 hover:text-purple-300 underline">恢復預設值</button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+        <div class="space-y-3 bg-bgBase/60 p-3.5 rounded-xl border border-borderDark">
+          <div class="font-semibold text-purple-300">基礎與四化加分</div>
+          <div>
+            <div class="flex justify-between mb-1"><span>基礎分</span><span id="valBaseScore" class="font-mono text-white">5.0</span></div>
+            <input id="wBaseScore" type="range" min="3.5" max="6.0" step="0.1" value="5.0" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span>化祿入三方 (+)</span><span id="valLu" class="font-mono text-emerald-300">+1.1</span></div>
+            <input id="wLu" type="range" min="0" max="2.5" step="0.1" value="1.1" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span>化權/化科入三方 (+)</span><span id="valQuanKe" class="font-mono text-emerald-300">+0.7</span></div>
+            <input id="wQuanKe" type="range" min="0" max="2.0" step="0.1" value="0.7" class="w-full" />
+          </div>
+        </div>
+
+        <div class="space-y-3 bg-bgBase/60 p-3.5 rounded-xl border border-borderDark">
+          <div class="font-semibold text-rose-300">化忌與天文月相</div>
+          <div>
+            <div class="flex justify-between mb-1"><span>化忌入命/財/官 (-)</span><span id="valJi" class="font-mono text-rose-300">-1.2</span></div>
+            <input id="wJi" type="range" min="0" max="3.0" step="0.1" value="1.2" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span>朔望月相共振 (+)</span><span id="valLunar" class="font-mono text-amber-300">+0.6</span></div>
+            <input id="wLunar" type="range" min="0" max="2.0" step="0.1" value="0.6" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span>轉升/轉降判定閾值</span><span id="valDelta" class="font-mono text-cyan-300">0.75</span></div>
+            <input id="wDelta" type="range" min="0.3" max="1.5" step="0.05" value="0.75" class="w-full" />
+          </div>
+        </div>
+
+        <div class="space-y-3 bg-bgBase/60 p-3.5 rounded-xl border border-borderDark">
+          <div class="font-semibold text-amber-300">技術面否決權門檻</div>
+          <div>
+            <div class="flex justify-between mb-1"><span>上月月K跌幅門檻 (%)</span><span id="valVetoDrop" class="font-mono text-rose-300">-8%</span></div>
+            <input id="wVetoDrop" type="range" min="-30" max="0" step="1" value="-8" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span>放量下殺量比門檻</span><span id="valVetoVol" class="font-mono text-amber-300">1.20x</span></div>
+            <input id="wVetoVol" type="range" min="0.8" max="2.5" step="0.05" value="1.20" class="w-full" />
+          </div>
+        </div>
+
+        <div class="space-y-3 bg-bgBase/60 p-3.5 rounded-xl border border-borderDark">
+          <div class="font-semibold text-cyan-300">標的創世命盤選擇</div>
+          <select id="natalPreset" class="w-full bg-bgCard border border-borderDark rounded-lg px-2.5 py-2 text-white">
+            <option value="BTC">BTC 比特幣創世盤 (2009-01-04 02:15)</option>
+            <option value="ETH">ETH 以太坊創世盤 (2015-07-30 23:26)</option>
+            <option value="SOL">SOL 索拉納創世盤 (2020-03-16 22:30)</option>
+            <option value="CUSTOM">自訂標的 / 個人出生盤</option>
+          </select>
+          <div id="customNatalInputs" class="hidden grid grid-cols-2 gap-1.5 pt-1">
+            <input id="customYear" type="number" value="2009" min="1950" max="2030" class="bg-bgCard border border-borderDark rounded px-2 py-1 text-white" placeholder="年" />
+            <input id="customMonth" type="number" value="1" min="1" max="12" class="bg-bgCard border border-borderDark rounded px-2 py-1 text-white" placeholder="月" />
+            <input id="customDay" type="number" value="4" min="1" max="31" class="bg-bgCard border border-borderDark rounded px-2 py-1 text-white" placeholder="日" />
+            <input id="customHour" type="number" value="2" min="0" max="23" class="bg-bgCard border border-borderDark rounded px-2 py-1 text-white" placeholder="時(0-23)" />
+          </div>
+          <div id="natalSummaryText" class="text-[11px] text-slate-400 leading-relaxed"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 模組 2 & 3：雙欄佈局（左側月度能量日曆 + 週曲線，右側當日拆解與週統計） -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+
+      <!-- 左欄 (7/12)：月度能量日曆 + 週能量曲線 -->
+      <div class="xl:col-span-7 space-y-5">
+        <!-- 月度能量日曆卡片 -->
+        <section class="rounded-2xl bg-bgCard border border-borderDark p-4 sm:p-5 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                <span>一、月度能量與節奏（量能優先）</span>
+              </h2>
+              <p id="calendarSubTitle" class="text-xs text-slate-400 mt-0.5">點擊任意日期查看流日四化與實戰操作定調</p>
+            </div>
+
+            <!-- 月份切換器 -->
+            <div class="flex items-center gap-1.5 bg-bgBase p-1 rounded-xl border border-borderDark">
+              <button id="btnPrevMonth" class="w-8 h-8 rounded-lg hover:bg-bgCardHover flex items-center justify-center text-slate-300 transition">◀</button>
+              <span id="currentMonthLabel" class="px-3 text-sm font-bold text-white font-mono">2026年 12月</span>
+              <button id="btnNextMonth" class="w-8 h-8 rounded-lg hover:bg-bgCardHover flex items-center justify-center text-slate-300 transition">▶</button>
+            </div>
+          </div>
+
+          <!-- 星期表頭 (一 二 三 四 五 六 日) -->
+          <div class="grid grid-cols-7 gap-1.5 sm:gap-2 mb-2 text-center text-xs font-bold text-slate-400">
+            <div class="py-1">一</div>
+            <div class="py-1">二</div>
+            <div class="py-1">三</div>
+            <div class="py-1">四</div>
+            <div class="py-1">五</div>
+            <div class="py-1 text-purple-300">六</div>
+            <div class="py-1 text-rose-300">日</div>
+          </div>
+
+          <!-- 日曆矩陣 -->
+          <div id="calendarGrid" class="grid grid-cols-7 gap-1.5 sm:gap-2">
+            <!-- 由 JS 動態生成 -->
+          </div>
+
+          <!-- 圖例說明 -->
+          <div class="mt-4 pt-3.5 border-t border-borderDark flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-300">
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-purple-500 inline-block"></span>高 (&ge;6.8)</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-red-500 inline-block"></span>強 (5.5~6.79)</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-green-500 inline-block"></span>平 (4.5~5.49)</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-slate-300 inline-block"></span>弱 (&lt;4.5)</div>
+            <span class="text-slate-600 hidden sm:inline">|</span>
+            <span>⚜️ 紫微流月換月</span>
+            <span>🌑 朔</span>
+            <span>🌕 望</span>
+            <span>⚠️ 化忌入命/財/官</span>
+            <span>↗️ 轉升</span>
+            <span>↘️ 轉降</span>
+          </div>
+        </section>
+
+        <!-- 週能量曲線圖 (Canvas) -->
+        <section class="rounded-2xl bg-bgCard border border-borderDark p-4 sm:p-5 shadow-xl">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <span>📊</span> 每日能量曲線與週均值階梯
+            </h3>
+            <span class="text-[11px] text-slate-400">紫線：每日分數 ｜ 虛線：週均值 ｜ 黃點：化忌警示</span>
+          </div>
+          <div class="relative w-full h-56 sm:h-64 rounded-xl bg-bgBase/70 border border-borderDark overflow-hidden">
+            <canvas id="energyChartCanvas" class="w-full h-full block"></canvas>
+          </div>
+        </section>
+      </div>
+
+      <!-- 右欄 (5/12)：當日能量拆解卡 + 各週節奏摘要 -->
+      <div class="xl:col-span-5 space-y-5">
+
+        <!-- 當日能量與命盤拆解卡 -->
+        <section class="rounded-2xl bg-bgCard border border-borderDark p-4 sm:p-5 shadow-xl">
+          <div class="flex items-start justify-between gap-2 pb-3.5 border-b border-borderDark">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 id="detailDateTitle" class="text-lg font-bold text-white font-mono">2026-12-05</h3>
+                <span id="detailLevelBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-md border">--</span>
+              </div>
+              <p id="detailGanZhi" class="text-xs text-slate-400 mt-1">--</p>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] text-slate-400">當日能量分</div>
+              <div id="detailScoreVal" class="text-2xl font-mono font-extrabold text-white">--</div>
+            </div>
+          </div>
+
+          <!-- 實戰操作定調（結合否決權） -->
+          <div id="detailActionBox" class="my-4 p-3.5 rounded-xl bg-bgBase border border-borderDark">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">結合技術面否決權之實戰定調</div>
+            <div id="detailActionTitle" class="text-sm font-bold text-white mb-1">--</div>
+            <p id="detailActionDesc" class="text-xs text-slate-300 leading-relaxed">--</p>
+          </div>
+
+          <!-- 流日四化與加減分明細 -->
+          <div class="space-y-2.5">
+            <div class="text-xs font-semibold text-slate-300 flex items-center justify-between">
+              <span>流日／流月四化飛星與分數拆解</span>
+              <span id="detailLunarAge" class="text-[11px] text-slate-400 font-mono">--</span>
+            </div>
+            <div id="detailBreakdownList" class="space-y-1.5 text-xs">
+              <!-- 由 JS 動態填入 -->
+            </div>
+          </div>
+        </section>
+
+        <!-- 逐週節奏摘要（比照 Discord 原圖格式） -->
+        <section class="rounded-2xl bg-bgCard border border-borderDark p-4 sm:p-5 shadow-xl">
+          <h3 class="text-sm font-bold text-white mb-3 flex items-center gap-2">
+            <span>📈</span> 週能量節奏與密集窗統計
+          </h3>
+
+          <!-- 趨勢字串 -->
+          <div id="weeklyTrendSummary" class="p-3 rounded-xl bg-bgBase border border-borderDark text-xs sm:text-sm font-medium text-purple-200 leading-relaxed mb-4">
+            計算中...
+          </div>
+
+          <!-- 各週明細條 -->
+          <div id="weeklyList" class="space-y-3">
+            <!-- 由 JS 動態生成 -->
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- 標的紫微十二宮命盤 Modal -->
+  <div id="chartModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6">
+    <div class="bg-bgCard border border-borderDark rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 mb-4 border-b border-borderDark">
+        <div>
+          <h3 id="modalChartTitle" class="text-base sm:text-lg font-bold text-white">標的紫微斗數十二宮命盤</h3>
+          <p id="modalChartSub" class="text-xs text-slate-400 mt-0.5">亮顯當日流日四化落宮（命／財／官為核心權重三方）</p>
+        </div>
+        <button id="btnCloseChartModal" class="w-8 h-8 rounded-lg bg-bgBase hover:bg-slate-700 text-slate-300 flex items-center justify-center">✕</button>
+      </div>
+
+      <!-- 傳統 4x4 方陣命盤 -->
+      <div id="ziweiGrid" class="grid grid-cols-4 gap-2 text-xs">
+        <!-- 由 JS 動態生成 12 宮 + 中央命盤資訊 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 自訂 Toast 通知（不使用 alert） -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 border border-purple-500/60 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-sm font-medium">
+      <span id="toastIcon">✅</span>
+      <span id="toastMsg">已複製到剪貼簿</span>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. 全域狀態與基礎常數
+     *************************************************************************/
+    const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
+    const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+    const PALACE_NAMES = ['命宮', '兄弟', '夫妻', '子女', '財帛', '疾厄', '遷移', '交友', '官祿', '田宅', '福德', '父母'];
+    const CORE_PALACES = ['命宮', '財帛', '官祿'];
+
+    // 十天干四化表 [祿, 權, 科, 忌]
+    const SIHUA_TABLE = {
+      '甲': ['廉貞', '破軍', '武曲', '太陽'],
+      '乙': ['天機', '天梁', '紫微', '太陰'],
+      '丙': ['天同', '天機', '文昌', '廉貞'],
+      '丁': ['太陰', '天同', '天機', '巨門'],
+      '戊': ['貪狼', '太陰', '右弼', '天機'],
+      '己': ['武曲', '貪狼', '天梁', '文曲'],
+      '庚': ['太陽', '武曲', '太陰', '天同'],
+      '辛': ['巨門', '太陽', '文曲', '文昌'],
+      '壬': ['天梁', '紫微', '左輔', '武曲'],
+      '癸': ['破軍', '巨門', '太陰', '貪狼']
+    };
+
+    // 標的創世盤預設 (UTC+8)
+    const NATAL_PRESETS = {
+      BTC: { name: 'BTC 比特幣創世盤', y: 2009, m: 1, d: 4, h: 2 },
+      ETH: { name: 'ETH 以太坊創世盤', y: 2015, m: 7, d: 30, h: 23 },
+      SOL: { name: 'SOL 索拉納創世盤', y: 2020, m: 3, d: 16, h: 22 }
+    };
+
+    const state = {
+      symbol: 'BTCUSDT',
+      isMockMode: false,
+      viewYear: 2026,
+      viewMonth: 11, // 0-indexed (11 = 12月)
+      selectedDay: 5,
+      natalKey: 'BTC',
+      customNatal: { y: 2009, m: 1, d: 4, h: 2 },
+      weights: {
+        base: 5.0,
+        lu: 1.1,
+        quanKe: 0.7,
+        ji: 1.2,
+        lunar: 0.6,
+        delta: 0.75,
+        vetoDrop: -8,
+        vetoVol: 1.2
+      },
+      market: {
+        price: 54251.86,
+        change24h: -2.14,
+        prevMonthPct: -24.07,
+        prevMonthIsRed: true, // 黑K/下跌
+        volRatio: 1.33,
+        maState: 'chop', // 'bull' | 'chop' | 'bear'
+        ma7: 55120,
+        ma25: 56400,
+        ma50: 54800,
+        dailyRsi: 41.2,
+        monthlyRsi: 43.8,
+        vetoTriggered: true,
+        vetoReasonText: ''
+      },
+      natalChart: null,
+      monthDaysData: [],
+      weeksSummary: []
+    };
+
+    /*************************************************************************
+     * 2. 純 JS 天文月相與干支演算法 (零外部依賴)
+     *************************************************************************/
+    const SYNODIC_MONTH = 29.530588853;
+    const NEW_MOON_EPOCH_UTC = Date.UTC(2000, 0, 6, 18, 14, 0); // 2000-01-06 18:14 UTC
+
+    // 取得某日 UTC+8 中午 12:00 的月齡 (0 ~ 29.53)
+    function getLunarAge(year, month0, day) {
+      const targetUtc = Date.UTC(year, month0, day, 4, 0, 0); // UTC+8 12:00 = UTC 04:00
+      const diffDays = (targetUtc - NEW_MOON_EPOCH_UTC) / 86400000;
+      let age = diffDays % SYNODIC_MONTH;
+      if (age < 0) age += SYNODIC_MONTH;
+      return age;
+    }
+
+    // 估算農曆月與日 (用於紫微排盤與流月計算)
+    function estimateLunarDate(year, month1, day) {
+      const age = getLunarAge(year, month1 - 1, day);
+      const lunarDay = Math.min(30, Math.max(1, Math.floor(age) + 1));
+      // 粗略估算農曆月 (約落後國曆 1 個月)
+      let lunarMonth = month1 - 1;
+      if (day < lunarDay) lunarMonth -= 1;
+      if (lunarMonth <= 0) lunarMonth += 12;
+      return { lunarMonth, lunarDay, age };
+    }
+
+    // 精算日干支 (基準：2000-01-01 = 戊午，索引 54)
+    function getDayGanZhi(year, month0, day) {
+      const base = Date.UTC(2000, 0, 1);
+      const target = Date.UTC(year, month0, day);
+      const diff = Math.round((target - base) / 86400000);
+      let idx = (54 + diff) % 60;
+      if (idx < 0) idx += 60;
+      const stemIdx = idx % 10;
+      const branchIdx = idx % 12;
+      return {
+        stemIdx,
+        branchIdx,
+        stem: STEMS[stemIdx],
+        branch: BRANCHES[branchIdx],
+        text: STEMS[stemIdx] + BRANCHES[branchIdx]
+      };
+    }
+
+    // 精算年干支與流月干支 (五虎遁)
+    function getYearMonthGanZhi(year, lunarMonth) {
+      const yStemIdx = ((year - 4) % 10 + 10) % 10;
+      const yBranchIdx = ((year - 4) % 12 + 12) % 12;
+      // 五虎遁：甲己之年丙作首 (2), 乙庚戊(4), 丙辛庚(6), 丁壬壬(8), 戊癸甲(0)
+      const firstMonthStem = ((yStemIdx % 5) * 2 + 2) % 10;
+      const mStemIdx = (firstMonthStem + (lunarMonth - 1)) % 10;
+      const mBranchIdx = (2 + (lunarMonth - 1)) % 12; // 正月建寅(2)
+      return {
+        yearText: STEMS[yStemIdx] + BRANCHES[yBranchIdx],
+        monthStem: STEMS[mStemIdx],
+        monthBranch: BRANCHES[mBranchIdx],
+        monthText: STEMS[mStemIdx] + BRANCHES[mBranchIdx]
+      };
+    }
+
+    /*************************************************************************
+     * 3. 純 JS 紫微斗數十二宮與十四主星排盤引擎
+     *************************************************************************/
+    function buildZiWeiChart(y, m, d, h) {
+      const { lunarMonth, lunarDay } = estimateLunarDate(y, m, d);
+      const shichen = Math.floor(((h + 1) % 24) / 2); // 0=子, 1=丑...
+
+      // 1. 起命宮：寅(2)起正月順數生月，再逆數生時
+      const lifePos = (2 + (lunarMonth - 1) - shichen + 24) % 12;
+
+      // 2. 建立 12 地支宮位
+      const palaces = Array.from({ length: 12 }, (_, branchIdx) => ({
+        branchIdx,
+        branch: BRANCHES[branchIdx],
+        name: '',
+        stars: []
+      }));
+
+      // 逆時針安十二宮
+      for (let i = 0; i < 12; i++) {
+        const idx = (lifePos - i + 12) % 12;
+        palaces[idx].name = PALACE_NAMES[i];
+      }
+
+      // 3. 簡化五行局 (依命宮地支與年干決定 2/3/4/5/6)
+      const yStemIdx = ((y - 4) % 10 + 10) % 10;
+      const bureaus = [2, 3, 4, 5, 6];
+      const bureau = bureaus[(yStemIdx + lifePos) % 5];
+
+      // 4. 安紫微星
+      let q = Math.ceil(lunarDay / bureau);
+      let rem = q * bureau - lunarDay;
+      let ziweiPos = (2 + q - 1 + (rem % 2 === 0 ? rem : -rem) + 24) % 12;
+
+      // 安紫微星系 (逆行)
+      const zwOffsets = [
+        { name: '紫微', off: 0 },
+        { name: '天機', off: -1 },
+        { name: '太陽', off: -3 },
+        { name: '武曲', off: -4 },
+        { name: '天同', off: -5 },
+        { name: '廉貞', off: -8 }
+      ];
+      zwOffsets.forEach(s => {
+        palaces[(ziweiPos + s.off + 24) % 12].stars.push(s.name);
+      });
+
+      // 安天府星 (與紫微寅申對稱)
+      const tianfuPos = (4 - ziweiPos + 12) % 12;
+      const tfOffsets = [
+        { name: '天府', off: 0 },
+        { name: '太陰', off: 1 },
+        { name: '貪狼', off: 2 },
+        { name: '巨門', off: 3 },
+        { name: '天相', off: 4 },
+        { name: '天梁', off: 5 },
+        { name: '七殺', off: 6 },
+        { name: '破軍', off: 10 }
+      ];
+      tfOffsets.forEach(s => {
+        palaces[(tianfuPos + s.off) % 12].stars.push(s.name);
+      });
+
+      // 安輔星 (左輔、右弼、文昌、文曲 — 四化必備)
+      palaces[(4 + lunarMonth - 1) % 12].stars.push('左輔');
+      palaces[(10 - (lunarMonth - 1) + 24) % 12].stars.push('右弼');
+      palaces[(10 - shichen + 24) % 12].stars.push('文昌');
+      palaces[(4 + shichen) % 12].stars.push('文曲');
+
+      // 建立星曜 -> 宮位快速查詢表
+      const starMap = {};
+      palaces.forEach(p => {
+        p.stars.forEach(star => {
+          starMap[star] = { palaceName: p.name, branch: p.branch, branchIdx: p.branchIdx };
+        });
+      });
+
+      return {
+        birthInfo: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')} ${String(h).padStart(2, '0')}:00 (農曆${lunarMonth}月${lunarDay}日 ${BRANCHES[shichen]}時)`,
+        lifeBranch: BRANCHES[lifePos],
+        lifePos,
+        bureau,
+        palaces,
+        starMap
+      };
+    }
+
+    /*************************************************************************
+     * 4. 月度能量打分與週節奏計算引擎
+     *************************************************************************/
+    function calculateMonthEnergy() {
+      const y = state.viewYear;
+      const m0 = state.viewMonth;
+      const daysInMonth = new Date(y, m0 + 1, 0).getDate();
+      const chart = state.natalChart;
+      const w = state.weights;
+
+      // 先計算每日月齡以精準找出朔(新月)與望(滿月)
+      const ages = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+        ages.push(getLunarAge(y, m0, d));
+      }
+
+      const daysData = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+        const age = ages[d - 1];
+        const prevAge = d > 1 ? ages[d - 2] : getLunarAge(y, m0, 0);
+        const isNewMoon = age < prevAge || (age < 0.9 && prevAge > 28);
+        const isFullMoon = (prevAge < 14.765 && age >= 14.765);
+        const isMonthChange = isNewMoon; // 紫微流月換月於朔日
+
+        const { lunarMonth, lunarDay } = estimateLunarDate(y, m0 + 1, d);
+        const dayGZ = getDayGanZhi(y, m0, d);
+        const ymGZ = getYearMonthGanZhi(y, lunarMonth);
+
+        const daySihua = SIHUA_TABLE[dayGZ.stem]; // [祿, 權, 科, 忌]
+        const monthSihua = SIHUA_TABLE[ymGZ.monthStem];
+
+        let score = w.base;
+        const breakdown = [{ label: '基礎能量分', delta: w.base, type: 'base' }];
+
+        // 1. 流日四化飛星判定
+        const sihuaTypes = [
+          { tag: '化祿', star: daySihua[0], weight: w.lu, isJi: false },
+          { tag: '化權', star: daySihua[1], weight: w.quanKe, isJi: false },
+          { tag: '化科', star: daySihua[2], weight: w.quanKe * 0.85, isJi: false },
+          { tag: '化忌', star: daySihua[3], weight: -w.ji, isJi: true }
+        ];
+
+        let hasJiWarning = false;
+        sihuaTypes.forEach(item => {
+          const loc = chart.starMap[item.star];
+          if (!loc) return;
+          const inCore = CORE_PALACES.includes(loc.palaceName);
+          if (inCore) {
+            score += item.weight;
+            if (item.isJi) hasJiWarning = true;
+            breakdown.push({
+              label: `流日【${dayGZ.stem}】${item.star}${item.tag} ➔ 入本命${loc.palaceName}`,
+              delta: item.weight,
+              type: item.isJi ? 'neg' : 'pos'
+            });
+          } else if (item.isJi && (loc.palaceName === '遷移' || loc.palaceName === '福德')) {
+            // 對宮沖照命/財，輕微扣分
+            const imp = -w.ji * 0.35;
+            score += imp;
+            breakdown.push({
+              label: `流日【${dayGZ.stem}】${item.star}化忌沖照 (${loc.palaceName})`,
+              delta: imp,
+              type: 'neg'
+            });
+          }
+        });
+
+        // 2. 流月四化背景加權 (權重較流日柔和)
+        const mLuLoc = chart.starMap[monthSihua[0]];
+        if (mLuLoc && CORE_PALACES.includes(mLuLoc.palaceName)) {
+          const val = 0.35;
+          score += val;
+          breakdown.push({ label: `流月【${ymGZ.monthStem}】${monthSihua[0]}化祿加持 (${mLuLoc.palaceName})`, delta: val, type: 'pos' });
+        }
+        const mJiLoc = chart.starMap[monthSihua[3]];
+        if (mJiLoc && CORE_PALACES.includes(mJiLoc.palaceName)) {
+          const val = -0.35;
+          score += val;
+          breakdown.push({ label: `流月【${ymGZ.monthStem}】${monthSihua[3]}化忌背景 (${mJiLoc.palaceName})`, delta: val, type: 'neg' });
+        }
+
+        // 3. 地支三合/六合/對沖節律
+        const branchDiff = (dayGZ.branchIdx - chart.lifePos + 12) % 12;
+        if (branchDiff === 0 || branchDiff === 4 || branchDiff === 8) {
+          const val = 0.45;
+          score += val;
+          breakdown.push({ label: `流日地支【${dayGZ.branch}】與命宮三合共振`, delta: val, type: 'pos' });
+        } else if (branchDiff === 6) {
+          const val = -0.45;
+          score += val;
+          breakdown.push({ label: `流日地支【${dayGZ.branch}】對沖命宮`, delta: val, type: 'neg' });
+        }
+
+        // 4. 天文月相動能曲線 (朔望潮汐效應)
+        const tidalWave = Math.sin((age / SYNODIC_MONTH) * Math.PI * 2 - Math.PI / 2) * 0.45;
+        score += tidalWave;
+        if (isNewMoon) {
+          score += w.lunar * 0.6;
+          breakdown.push({ label: '🌑 朔日（新月換月轉折窗）', delta: w.lunar * 0.6, type: 'pos' });
+        } else if (isFullMoon) {
+          score += w.lunar;
+          breakdown.push({ label: '🌕 望日（滿月能量峰值窗）', delta: w.lunar, type: 'pos' });
+        }
+
+        score = Math.max(2.5, Math.min(8.5, Number(score.toFixed(2))));
+
+        // 等級判定
+        let level = 'weak';
+        let levelText = '弱';
+        let emoji = '⬜';
+        if (score >= 6.8) { level = 'high'; levelText = '高'; emoji = '🟪'; }
+        else if (score >= 5.5) { level = 'strong'; levelText = '強'; emoji = '🟥'; }
+        else if (score >= 4.5) { level = 'flat'; levelText = '平'; emoji = '🟩'; }
+
+        daysData.push({
+          day: d,
+          dateStr: `${y}-${String(m0 + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+          weekday: (new Date(y, m0, d).getDay() + 6) % 7, // 0=週一, 6=週日
+          score,
+          level,
+          levelText,
+          emoji,
+          isNewMoon,
+          isFullMoon,
+          isMonthChange,
+          hasJiWarning,
+          trend: null, // 'up' | 'down' | null
+          dayGZ,
+          ymGZ,
+          lunarDay,
+          lunarMonth,
+          age,
+          daySihua,
+          breakdown
+        });
+      }
+
+      // 計算轉升 (↗️) 與轉降 (↘️) 拐點
+      for (let i = 1; i < daysData.length; i++) {
+        const diff = daysData[i].score - daysData[i - 1].score;
+        if (diff >= w.delta) daysData[i].trend = 'up';
+        else if (diff <= -w.delta) daysData[i].trend = 'down';
+      }
+
+      state.monthDaysData = daysData;
+
+      // 彙總每週均值 (依週一至週日分組)
+      const weeks = [];
+      let currentWeek = [];
+      daysData.forEach((d, idx) => {
+        currentWeek.push(d);
+        if (d.weekday === 6 || idx === daysData.length - 1) {
+          const avg = Number((currentWeek.reduce((s, x) => s + x.score, 0) / currentWeek.length).toFixed(2));
+          let wLevel = '弱';
+          if (avg >= 6.8) wLevel = '高';
+          else if (avg >= 5.5) wLevel = '強';
+          else if (avg >= 4.5) wLevel = '平';
+
+          weeks.push({
+            weekNum: weeks.length + 1,
+            startDay: currentWeek[0].day,
+            endDay: currentWeek[currentWeek.length - 1].day,
+            avg,
+            levelText: wLevel
+          });
+          currentWeek = [];
+        }
+      });
+      state.weeksSummary = weeks;
+    }
+
+    /*************************************************************************
+     * 5. Binance 即時報價與技術面一票否決權引擎
+     *************************************************************************/
+    function computeRSI(closes, period = 14) {
+      if (closes.length < period + 1) return 50;
+      let gains = 0, losses = 0;
+      for (let i = closes.length - period; i < closes.length; i++) {
+        const diff = closes[i] - closes[i - 1];
+        if (diff >= 0) gains += diff;
+        else losses -= diff;
+      }
+      if (losses === 0) return 100;
+      const rs = (gains / period) / (losses / period);
+      return Number((100 - 100 / (1 + rs)).toFixed(1));
+    }
+
+    function computeMA(closes, period) {
+      if (closes.length < period) return closes[closes.length - 1] || 0;
+      const slice = closes.slice(-period);
+      return slice.reduce((a, b) => a + b, 0) / period;
+    }
+
+    async function fetchBinanceData() {
+      const icon = document.getElementById('refreshIcon');
+      icon.classList.add('animate-spin');
+
+      if (state.isMockMode) {
+        applyMockMarket();
+        icon.classList.remove('animate-spin');
+        return;
+      }
+
+      const sym = state.symbol.toUpperCase();
+      try {
+        const [tickerRes, monthlyRes, dailyRes] = await Promise.all([
+          fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${sym}`),
+          fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=1M&limit=12`),
+          fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=1d&limit=60`)
+        ]);
+
+        if (!tickerRes.ok || !monthlyRes.ok || !dailyRes.ok) {
+          throw new Error('Binance API 回應異常');
+        }
+
+        const ticker = await tickerRes.json();
+        const monthly = await monthlyRes.json();
+        const daily = await dailyRes.json();
+
+        // 上月已收盤月K (陣列倒數第二根)
+        const prevM = monthly[monthly.length - 2];
+        const prevOpen = parseFloat(prevM[1]);
+        const prevClose = parseFloat(prevM[4]);
+        const prevVol = parseFloat(prevM[5]);
+        const prevPct = ((prevClose - prevOpen) / prevOpen) * 100;
+
+        // 前 6 個月均量
+        const prev6Slice = monthly.slice(-8, -2);
+        const avg6Vol = prev6Slice.reduce((s, k) => s + parseFloat(k[5]), 0) / (prev6Slice.length || 1);
+        const volRatio = avg6Vol > 0 ? prevVol / avg6Vol : 1;
+
+        // 日線均線與 RSI
+        const dailyCloses = daily.map(k => parseFloat(k[4]));
+        const monthlyCloses = monthly.map(k => parseFloat(k[4]));
+        const ma7 = computeMA(dailyCloses, 7);
+        const ma25 = computeMA(dailyCloses, 25);
+        const ma50 = computeMA(dailyCloses, 50);
+
+        let maState = 'chop';
+        if (ma7 > ma25 && ma25 > ma50) maState = 'bull';
+        else if (ma7 < ma25 && ma25 < ma50) maState = 'bear';
+
+        state.market = {
+          price: parseFloat(ticker.lastPrice),
+          change24h: parseFloat(ticker.priceChangePercent),
+          prevMonthPct: Number(prevPct.toFixed(2)),
+          prevMonthIsRed: prevPct < 0,
+          volRatio: Number(volRatio.toFixed(2)),
+          maState,
+          ma7, ma25, ma50,
+          dailyRsi: computeRSI(dailyCloses, 14),
+          monthlyRsi: computeRSI(monthlyCloses, Math.min(10, monthlyCloses.length - 1)),
+          vetoTriggered: false,
+          vetoReasonText: ''
+        };
+
+        updateDataSourceBadge(true);
+        evaluateVetoAndRender();
+      } catch (err) {
+        console.warn('無法連線 Binance API，自動切換模擬模式:', err);
+        state.isMockMode = true;
+        updateDataSourceBadge(false);
+        applyMockMarket();
+        showToast('無法連線 Binance API，已自動切換為模擬行情模式', '🧪');
+      } finally {
+        icon.classList.remove('animate-spin');
+      }
+    }
+
+    function applyMockMarket() {
+      const pct = parseFloat(document.getElementById('mockPrevPct').value) || -24.07;
+      const vol = parseFloat(document.getElementById('mockVolRatio').value) || 1.33;
+      const ma = document.getElementById('mockMaState').value || 'chop';
+
+      const basePrices = { BTCUSDT: 54251.86, ETHUSDT: 1616.75, SOLUSDT: 128.40, BNBUSDT: 512.30 };
+      const p = basePrices[state.symbol] || 100.0;
+
+      state.market = {
+        price: p,
+        change24h: pct < 0 ? -3.42 : 2.85,
+        prevMonthPct: Number(pct.toFixed(2)),
+        prevMonthIsRed: pct < 0,
+        volRatio: Number(vol.toFixed(2)),
+        maState: ma,
+        ma7: ma === 'bull' ? p * 0.98 : p * 1.02,
+        ma25: ma === 'bull' ? p * 0.94 : p * 1.05,
+        ma50: ma === 'bull' ? p * 0.90 : p * 1.01,
+        dailyRsi: pct < 0 ? 41.2 : 62.4,
+        monthlyRsi: pct < 0 ? 43.8 : 58.6,
+        vetoTriggered: false,
+        vetoReasonText: ''
+      };
+
+      updateDataSourceBadge(false);
+      evaluateVetoAndRender();
+    }
+
+    function updateDataSourceBadge(isLive) {
+      const badge = document.getElementById('dataSourceBadge');
+      const mockBar = document.getElementById('mockControlBar');
+      if (isLive) {
+        badge.textContent = 'Binance 即時連線';
+        badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        mockBar.classList.add('hidden');
+      } else {
+        badge.textContent = '模擬行情模式';
+        badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        mockBar.classList.remove('hidden');
+      }
+    }
+
+    // 評估技術面一票否決權 (Dual-Gate)
+    function evaluateVetoAndRender() {
+      const m = state.market;
+      const w = state.weights;
+
+      const maLabel = m.maState === 'bull' ? '多頭排列' : (m.maState === 'bear' ? '空頭壓制' : '均線震盪');
+      const candleLabel = m.prevMonthPct < 0 ? '當時黑K' : '當時紅K';
+      const pctStr = `${m.prevMonthPct > 0 ? '+' : ''}${m.prevMonthPct.toFixed(2)}%`;
+
+      // 觸發條件：上月跌幅 <= 門檻 OR 均線非多頭排列 OR (收黑且量比 >= 門檻)
+      const condDrop = m.prevMonthPct <= w.vetoDrop;
+      const condMa = m.maState !== 'bull';
+      const condVolDump = m.prevMonthPct < 0 && m.volRatio >= w.vetoVol;
+
+      m.vetoTriggered = condDrop || condMa || condVolDump;
+
+      if (m.vetoTriggered) {
+        m.vetoReasonText = `${maLabel}、上月月K快照 ${pctStr} ${candleLabel}、量比 ${m.volRatio.toFixed(2)}x；技術面行使否決權：玄學偏強只能寫「修復／觀察」，不升級成「確認轉多」。`;
+      } else {
+        m.vetoReasonText = `${maLabel}、上月月K快照 ${pctStr} ${candleLabel}、量比 ${m.volRatio.toFixed(2)}x；技術面多頭共振放行：可依月度能量高點與轉升窗口追蹤突破。`;
+      }
+
+      renderMarketPanel();
+      renderDayDetail();
+    }
+
+    /*************************************************************************
+     * 6. UI 渲染函式群
+     *************************************************************************/
+    function formatPrice(p) {
+      if (p >= 1000) return p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (p >= 1) return p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+      return p.toFixed(6);
+    }
+
+    function renderMarketPanel() {
+      const m = state.market;
+      document.getElementById('activeSymbolLabel').textContent = `${state.symbol} 即時價`;
+      document.getElementById('livePrice').textContent = `$${formatPrice(m.price)}`;
+
+      const pctEl = document.getElementById('ticker24hPct');
+      pctEl.textContent = `${m.change24h >= 0 ? '+' : ''}${m.change24h.toFixed(2)}%`;
+      pctEl.className = `font-mono font-semibold ${m.change24h >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      const prevEl = document.getElementById('prevMonthChange');
+      prevEl.textContent = `${m.prevMonthPct > 0 ? '+' : ''}${m.prevMonthPct.toFixed(2)}%`;
+      prevEl.className = `text-xl sm:text-2xl font-mono font-bold mt-1 ${m.prevMonthPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('prevMonthCandle').textContent = m.prevMonthPct < 0 ? '上月收黑K（空方壓制）' : '上月收紅K（多方主導）';
+
+      document.getElementById('volRatioVal').textContent = `${m.volRatio.toFixed(2)}x`;
+      document.getElementById('volRatioDesc').textContent = m.volRatio >= state.weights.vetoVol ? '異常放量警戒' : '量能溫和正常';
+
+      const maEl = document.getElementById('maStatus');
+      if (m.maState === 'bull') {
+        maEl.textContent = '多頭排列';
+        maEl.className = 'text-lg sm:text-xl font-bold mt-1 text-emerald-400';
+      } else if (m.maState === 'bear') {
+        maEl.textContent = '空頭壓制';
+        maEl.className = 'text-lg sm:text-xl font-bold mt-1 text-rose-400';
+      } else {
+        maEl.textContent = '均線震盪';
+        maEl.className = 'text-lg sm:text-xl font-bold mt-1 text-amber-300';
+      }
+      document.getElementById('maDetail').textContent = `7:${formatPrice(m.ma7)} / 25:${formatPrice(m.ma25)}`;
+
+      document.getElementById('dailyRsi').textContent = m.dailyRsi;
+      document.getElementById('monthlyRsi').textContent = m.monthlyRsi;
+      document.getElementById('rsiDesc').textContent = m.dailyRsi < 45 ? '動能偏弱／中軸下方' : (m.dailyRsi > 60 ? '動能偏強' : '中性整理區間');
+
+      // 渲染否決權橫幅
+      const banner = document.getElementById('vetoBanner');
+      const title = document.getElementById('vetoTitle');
+      const tag = document.getElementById('vetoTag');
+      const icon = document.getElementById('vetoIcon');
+      const msg = document.getElementById('vetoMessage');
+
+      if (m.vetoTriggered) {
+        banner.className = 'rounded-xl p-4 border-l-4 border-purple-500 bg-gradient-to-r from-rose-950/50 via-purple-950/40 to-bgBase border border-rose-500/30';
+        icon.textContent = '🚫';
+        title.textContent = '技術面行使一票否決權（Dual-Gate 風控生效）';
+        title.className = 'text-sm font-bold tracking-wide text-rose-300';
+        tag.textContent = '否決鎖定：僅限修復／觀察';
+        tag.className = 'text-[11px] font-bold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-200 border border-rose-500/40';
+      } else {
+        banner.className = 'rounded-xl p-4 border-l-4 border-emerald-500 bg-gradient-to-r from-emerald-950/45 to-bgBase border border-emerald-500/30';
+        icon.textContent = '✅';
+        title.textContent = '技術面多頭共振放行（Dual-Gate 綠燈）';
+        title.className = 'text-sm font-bold tracking-wide text-emerald-300';
+        tag.textContent = '放行：可順勢追蹤突破';
+        tag.className = 'text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-200 border border-emerald-500/40';
+      }
+      msg.textContent = m.vetoReasonText;
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+
+      document.getElementById('currentMonthLabel').textContent = `${state.viewYear}年 ${String(state.viewMonth + 1).padStart(2, '0')}月`;
+
+      const firstWeekday = state.monthDaysData[0].weekday; // 0=Mon .. 6=Sun
+      for (let i = 0; i < firstWeekday; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'rounded-xl bg-bgBase/25 border border-transparent min-h-[72px] sm:min-h-[84px]';
+        grid.appendChild(empty);
+      }
+
+      state.monthDaysData.forEach(d => {
+        const isSelected = d.day === state.selectedDay;
+        const badgeClass = `badge-${d.level}`;
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = `relative text-left p-2 rounded-xl border transition-all min-h-[72px] sm:min-h-[84px] flex flex-col justify-between bg-bgBase/85 hover:bg-bgCardHover border-borderDark ${isSelected ? 'cell-selected border-discordBlurple' : ''}`;
+
+        const icons = [];
+        if (d.isMonthChange) icons.push('⚜️');
+        if (d.isNewMoon) icons.push('🌑');
+        if (d.isFullMoon) icons.push('🌕');
+        if (d.hasJiWarning) icons.push('⚠️');
+        if (d.trend === 'up') icons.push('↗️');
+        if (d.trend === 'down') icons.push('↘️');
+
+        cell.innerHTML = `
+          <div class="flex items-center justify-between w-full">
+            <span class="text-xs sm:text-sm font-mono font-bold ${isSelected ? 'text-white' : 'text-slate-200'}">${String(d.day).padStart(2, '0')}</span>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${badgeClass}">${d.levelText}</span>
+          </div>
+          <div class="text-[11px] sm:text-xs leading-tight min-h-[18px] tracking-tighter">${icons.join('')}</div>
+          <div class="flex items-center justify-between text-[10px] font-mono text-slate-400">
+            <span>${d.dayGZ.text}</span>
+            <span class="font-semibold text-slate-300">${d.score.toFixed(1)}</span>
+          </div>
+        `;
+
+        cell.addEventListener('click', () => {
+          state.selectedDay = d.day;
+          renderCalendar();
+          renderDayDetail();
+          drawEnergyChart();
+        });
+        grid.appendChild(cell);
+      });
+    }
+
+    function renderDayDetail() {
+      const d = state.monthDaysData.find(x => x.day === state.selectedDay) || state.monthDaysData[0];
+      if (!d) return;
+
+      document.getElementById('detailDateTitle').textContent = d.dateStr;
+      const lvlBadge = document.getElementById('detailLevelBadge');
+      lvlBadge.textContent = `${d.emoji} ${d.levelText}能級`;
+      lvlBadge.className = `text-xs font-bold px-2.5 py-0.5 rounded-md border badge-${d.level}`;
+
+      document.getElementById('detailGanZhi').textContent = `流年 ${d.ymGZ.yearText} ｜ 流月 ${d.ymGZ.monthText} ｜ 流日 ${d.dayGZ.text}（農曆${d.lunarMonth}月${d.lunarDay}日）`;
+      document.getElementById('detailScoreVal').textContent = d.score.toFixed(2);
+      document.getElementById('detailLunarAge').textContent = `月齡 ${d.age.toFixed(1)} 天`;
+
+      // 結合技術面否決權的實戰定調
+      const actionTitle = document.getElementById('detailActionTitle');
+      const actionDesc = document.getElementById('detailActionDesc');
+      const veto = state.market.vetoTriggered;
+
+      if (d.hasJiWarning) {
+        actionTitle.textContent = veto ? '⚠️ 雙重警戒：防範插針與加速下殺' : '⚠️ 化忌擾動：防範高檔洗盤插針';
+        actionTitle.className = 'text-sm font-bold text-amber-300 mb-1';
+        actionDesc.textContent = veto
+          ? '技術面處於否決狀態且當日流日化忌飛入核心宮位（命/財/官），嚴禁左側盲目抄底，建議降低槓桿並觀察支撐防守。'
+          : '技術面雖偏多，但當日化忌入三方易引發劇烈震盪，建議收緊移動止損，不追高。';
+      } else if (d.score >= 5.5) {
+        if (veto) {
+          actionTitle.textContent = '🛡️ 修復／觀察（受技術面否決權限制）';
+          actionTitle.className = 'text-sm font-bold text-purple-300 mb-1';
+          actionDesc.textContent = '當日玄學能量偏強，容易出現技術性反抽或情緒修復；但因月線技術面否決權生效，定調僅限「反彈修復／觀察」，不升級為確認轉多。';
+        } else {
+          actionTitle.textContent = '🚀 多頭共振窗口：留意順勢突破';
+          actionTitle.className = 'text-sm font-bold text-emerald-300 mb-1';
+          actionDesc.textContent = '技術面放行且當日能量偏強，若搭配日內放量突破關鍵結構，具備較佳的順勢延伸勝率。';
+        }
+      } else {
+        actionTitle.textContent = '🧊 能量平弱：區間整理／耐心等待';
+        actionTitle.className = 'text-sm font-bold text-slate-300 mb-1';
+        actionDesc.textContent = '當日時間能量缺乏明顯催化劑，盤面傾向縮量橫盤或延續原有慣性，適合減少交易頻率。';
+      }
+
+      // 分數拆解明細
+      const list = document.getElementById('detailBreakdownList');
+      list.innerHTML = '';
+      d.breakdown.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between px-3 py-2 rounded-lg bg-bgBase/80 border border-borderDark/70';
+        const valStr = item.type === 'base' ? item.delta.toFixed(2) : `${item.delta >= 0 ? '+' : ''}${item.delta.toFixed(2)}`;
+        const valColor = item.type === 'base' ? 'text-slate-300' : (item.delta >= 0 ? 'text-emerald-400' : 'text-rose-400');
+        row.innerHTML = `
+          <span class="text-slate-300">${item.label}</span>
+          <span class="font-mono font-bold ${valColor}">${valStr}</span>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function renderWeeklySummary() {
+      const weeks = state.weeksSummary;
+      const mStr = String(state.viewMonth + 1).padStart(2, '0');
+
+      // 趨勢字串
+      const trendParts = weeks.map((w, idx) => {
+        let arrow = '';
+        if (idx > 0) {
+          if (w.avg > weeks[idx - 1].avg + 0.05) arrow = '⬆️';
+          else if (w.avg < weeks[idx - 1].avg - 0.05) arrow = '⬇️';
+        }
+        return `第${w.weekNum}週${w.levelText}${arrow}`;
+      });
+      document.getElementById('weeklyTrendSummary').textContent = trendParts.join(' → ');
+
+      // 各週明細列表
+      const list = document.getElementById('weeklyList');
+      list.innerHTML = '';
+      weeks.forEach(w => {
+        const pct = Math.min(100, Math.max(10, ((w.avg - 3.0) / 4.5) * 100));
+        const barColor = w.avg >= 6.8 ? 'bg-purple-500' : (w.avg >= 5.5 ? 'bg-red-500' : (w.avg >= 4.5 ? 'bg-green-500' : 'bg-slate-400'));
+        const item = document.createElement('div');
+        item.className = 'space-y-1';
+        item.innerHTML = `
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-200 font-medium">
+              第${w.weekNum}週 <span class="font-mono text-slate-400">${mStr}/${String(w.startDay).padStart(2, '0')}-${mStr}/${String(w.endDay).padStart(2, '0')}</span>
+            </span>
+            <span class="font-mono">
+              <span class="font-bold text-white mr-1.5">${w.levelText}</span>
+              <span class="text-slate-400">均值 ${w.avg.toFixed(2)}</span>
+            </span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-bgBase overflow-hidden border border-borderDark/60">
+            <div class="h-full rounded-full ${barColor} transition-all duration-500" style="width: ${pct}%"></div>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    /*************************************************************************
+     * 7. 響應式 Canvas 繪製每日能量曲線與週均值階梯
+     *************************************************************************/
+    function drawEnergyChart() {
+      const canvas = document.getElementById('energyChartCanvas');
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      const pad = { top: 22, right: 18, bottom: 28, left: 36 };
+      const chartW = W - pad.left - pad.right;
+      const chartH = H - pad.top - pad.bottom;
+
+      ctx.clearRect(0, 0, W, H);
+
+      const data = state.monthDaysData;
+      if (!data.length) return;
+
+      const minY = 3.0, maxY = 8.0;
+      const getX = i => pad.left + (i / Math.max(1, data.length - 1)) * chartW;
+      const getY = val => pad.top + chartH - ((val - minY) / (maxY - minY)) * chartH;
+
+      // 背景水平參考線 (4.5 平, 5.5 強, 6.8 高)
+      [4.5, 5.5, 6.8].forEach(lvl => {
+        const y = getY(lvl);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(W - pad.right, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '10px monospace';
+        ctx.fillText(lvl.toFixed(1), 6, y + 3);
+      });
+
+      // 繪製週均值階梯虛線
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 3]);
+      state.weeksSummary.forEach(w => {
+        const x1 = getX(w.startDay - 1);
+        const x2 = getX(w.endDay - 1);
+        const y = getY(w.avg);
+        ctx.beginPath();
+        ctx.moveTo(x1, y);
+        ctx.lineTo(x2, y);
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      // 繪製能量漸層填色
+      const grad = ctx.createLinearGradient(0, pad.top, 0, H - pad.bottom);
+      grad.addColorStop(0, 'rgba(168, 85, 247, 0.35)');
+      grad.addColorStop(1, 'rgba(168, 85, 247, 0.0)');
+
+      ctx.beginPath();
+      data.forEach((d, i) => {
+        const x = getX(i), y = getY(d.score);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.lineTo(getX(data.length - 1), H - pad.bottom);
+      ctx.lineTo(getX(0), H - pad.bottom);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // 繪製每日折線
+      ctx.beginPath();
+      data.forEach((d, i) => {
+        const x = getX(i), y = getY(d.score);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // 繪製節點、化忌警示點與選中點
+      data.forEach((d, i) => {
+        const x = getX(i), y = getY(d.score);
+        if (d.day === state.selectedDay) {
+          ctx.beginPath();
+          ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.strokeStyle = '#5865F2';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        } else if (d.hasJiWarning) {
+          ctx.beginPath();
+          ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#facc15';
+          ctx.fill();
+        }
+
+        // X 軸日期標籤 (每隔 5 天與最後一天)
+        if (d.day === 1 || d.day % 5 === 0 || d.day === data.length) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '10px monospace';
+          ctx.fillText(String(d.day).padStart(2, '0'), x - 6, H - 8);
+        }
+      });
+    }
+
+    /*************************************************************************
+     * 8. 標的紫微十二宮方陣 Modal 渲染
+     *************************************************************************/
+    function renderZiWeiModal() {
+      const chart = state.natalChart;
+      const d = state.monthDaysData.find(x => x.day === state.selectedDay) || state.monthDaysData[0];
+      const grid = document.getElementById('ziweiGrid');
+      grid.innerHTML = '';
+
+      const presetName = state.natalKey === 'CUSTOM' ? '自訂標的盤' : NATAL_PRESETS[state.natalKey].name;
+      document.getElementById('modalChartTitle').textContent = `${presetName} — 紫微十二宮命盤`;
+
+      // 傳統 4x4 命盤地支對應位置 (巳5 午6 未7 申8 / 辰4 中 中 酉9 / 卯3 中 中 戌10 / 寅2 丑1 子0 亥11)
+      const layout = [
+        5, 6, 7, 8,
+        4, -1, -2, 9,
+        3, -2, -2, 10,
+        2, 1, 0, 11
+      ];
+
+      const sihuaLabels = ['祿', '權', '科', '忌'];
+      const sihuaColors = ['bg-emerald-500/20 text-emerald-300', 'bg-purple-500/20 text-purple-300', 'bg-cyan-500/20 text-cyan-300', 'bg-rose-500/25 text-rose-300'];
+
+      layout.forEach(cellIdx => {
+        if (cellIdx === -2) return; // 被中央合併格佔用
+        if (cellIdx === -1) {
+          const center = document.createElement('div');
+          center.className = 'col-span-2 row-span-2 rounded-xl bg-bgBase/90 border border-borderDark p-4 flex flex-col justify-center items-center text-center space-y-2';
+          center.innerHTML = `
+            <div class="text-purple-400 font-bold text-sm">${presetName}</div>
+            <div class="text-[11px] text-slate-400">${chart.birthInfo}</div>
+            <div class="text-xs text-slate-300">命宮在【${chart.lifeBranch}】｜ 五行局：${chart.bureau}局</div>
+            <div class="pt-2 border-t border-borderDark w-full text-[11px] text-slate-300">
+              當日流日 <span class="text-white font-bold">${d.dayGZ.text}</span> 四化：<br/>
+              <span class="text-emerald-300">${d.daySihua[0]}祿</span> ·
+              <span class="text-purple-300">${d.daySihua[1]}權</span> ·
+              <span class="text-cyan-300">${d.daySihua[2]}科</span> ·
+              <span class="text-rose-300">${d.daySihua[3]}忌</span>
+            </div>
+          `;
+          grid.appendChild(center);
+          return;
+        }
+
+        const p = chart.palaces[cellIdx];
+        const isCore = CORE_PALACES.includes(p.name);
+        const box = document.createElement('div');
+        box.className = `rounded-xl p-2.5 border min-h-[100px] flex flex-col justify-between ${isCore ? 'bg-purple-950/25 border-purple-500/50' : 'bg-bgBase/70 border-borderDark'}`;
+
+        const starsHtml = p.stars.map(st => {
+          const shIdx = d.daySihua.indexOf(st);
+          const badge = shIdx !== -1 ? `<span class="ml-1 px-1 rounded text-[10px] font-bold ${sihuaColors[shIdx]}">${sihuaLabels[shIdx]}</span>` : '';
+          return `<div class="flex items-center">${st}${badge}</div>`;
+        }).join('');
+
+        box.innerHTML = `
+          <div class="space-y-0.5 text-slate-200 font-medium">${starsHtml || '<span class="text-slate-600 text-[11px]">空宮</span>'}</div>
+          <div class="flex items-center justify-between pt-2 mt-2 border-t border-borderDark/60 text-[11px]">
+            <span class="font-bold ${isCore ? 'text-purple-300' : 'text-slate-400'}">${p.name}</span>
+            <span class="font-mono text-slate-500">${p.branch}</span>
+          </div>
+        `;
+        grid.appendChild(box);
+      });
+    }
+
+    /*************************************************************************
+     * 9. 一鍵匯出 Discord 戰報 (使用 document.execCommand 確保相容性)
+     *************************************************************************/
+    function copyDiscordReport() {
+      const m = state.market;
+      const y = state.viewYear;
+      const mStr = String(state.viewMonth + 1).padStart(2, '0');
+
+      let lines = [];
+      lines.push(`**【${state.symbol}｜${y}/${mStr} 月度能量與技術面風控戰報】**`);
+      lines.push(m.vetoReasonText);
+      lines.push('');
+      lines.push('**一、月度能量與節奏（量能優先）**');
+      lines.push('📊 週能量曲線');
+      lines.push('一  二  三  四  五  六  日');
+
+      // 依週排出日曆 Emoji 矩陣
+      let weekLine = [];
+      const firstW = state.monthDaysData[0].weekday;
+      for (let i = 0; i < firstW; i++) weekLine.push('     ');
+
+      state.monthDaysData.forEach((d, idx) => {
+        let tag = `${String(d.day).padStart(2, '0')}${d.emoji}`;
+        if (d.isMonthChange) tag += '⚜️';
+        if (d.isNewMoon) tag += '🌑';
+        if (d.isFullMoon) tag += '🌕';
+        if (d.hasJiWarning) tag += '⚠️';
+        if (d.trend === 'up') tag += '↗️';
+        if (d.trend === 'down') tag += '↘️';
+        weekLine.push(tag);
+
+        if (d.weekday === 6 || idx === state.monthDaysData.length - 1) {
+          lines.push(weekLine.join(' '));
+          weekLine = [];
+        }
+      });
+
+      lines.push('');
+      lines.push('🟪高 🟥強 🟩平 ⬜弱(含低) ｜ ⚜️紫微流月換月 🌑朔 🌕望 ⚠️化忌入命/財/官 ↘️轉降 ↗️轉升');
+
+      const trendStr = document.getElementById('weeklyTrendSummary').textContent;
+      const barChars = state.weeksSummary.map(w => w.avg >= 6.5 ? '█' : (w.avg >= 5.5 ? '▆' : (w.avg >= 4.5 ? '▄' : '▁'))).join('');
+      lines.push(`• ${trendStr} ｜ ${barChars}`);
+
+      state.weeksSummary.forEach(w => {
+        const block = w.avg >= 5.5 ? '▆' : (w.avg >= 4.5 ? '▄' : '▁');
+        lines.push(`• 第${w.weekNum}週 ${mStr}/${String(w.startDay).padStart(2, '0')}-${mStr}/${String(w.endDay).padStart(2, '0')}：${w.levelText}，均值 ${w.avg.toFixed(2)} ${block}`);
+      });
+
+      const reportText = lines.join('\n');
+
+      // 使用隱藏 textarea + execCommand 複製
+      const ta = document.createElement('textarea');
+      ta.value = reportText;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製 Discord 戰報格式至剪貼簿！', '📋');
+      } catch (e) {
+        showToast('複製失敗，請手動選取複製', '⚠️');
+      }
+      document.body.removeChild(ta);
+    }
+
+    let toastTimer = null;
+    function showToast(msg, icon = '✅') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      document.getElementById('toastIcon').textContent = icon;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2800);
+    }
+
+    /*************************************************************************
+     * 10. 總更新流程與事件綁定
+     *************************************************************************/
+    function rebuildNatalAndRecalculate() {
+      let y, m, d, h;
+      if (state.natalKey === 'CUSTOM') {
+        y = parseInt(document.getElementById('customYear').value) || 2009;
+        m = parseInt(document.getElementById('customMonth').value) || 1;
+        d = parseInt(document.getElementById('customDay').value) || 4;
+        h = parseInt(document.getElementById('customHour').value) || 2;
+      } else {
+        ({ y, m, d, h } = NATAL_PRESETS[state.natalKey]);
+      }
+
+      state.natalChart = buildZiWeiChart(y, m, d, h);
+      document.getElementById('natalSummaryText').textContent = `命宮在【${state.natalChart.lifeBranch}】｜${state.natalChart.birthInfo}`;
+
+      calculateMonthEnergy();
+      const maxDay = state.monthDaysData.length;
+      if (state.selectedDay > maxDay) state.selectedDay = 1;
+
+      renderCalendar();
+      renderDayDetail();
+      renderWeeklySummary();
+      drawEnergyChart();
+    }
+
+    function bindEvents() {
+      // 交易對快速按鈕
+      document.querySelectorAll('.symbol-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.symbol = btn.dataset.symbol;
+          document.querySelectorAll('.symbol-btn').forEach(b => {
+            b.className = 'symbol-btn px-3 py-1.5 rounded-lg text-xs font-bold transition bg-bgBase text-slate-300 border border-borderDark hover:border-slate-500';
+          });
+          btn.className = 'symbol-btn px-3 py-1.5 rounded-lg text-xs font-bold transition bg-purple-600 text-white shadow';
+
+          // 自動同步對應創世盤
+          if (state.symbol.startsWith('BTC')) { state.natalKey = 'BTC'; document.getElementById('natalPreset').value = 'BTC'; }
+          else if (state.symbol.startsWith('ETH')) { state.natalKey = 'ETH'; document.getElementById('natalPreset').value = 'ETH'; }
+          else if (state.symbol.startsWith('SOL')) { state.natalKey = 'SOL'; document.getElementById('natalPreset').value = 'SOL'; }
+          document.getElementById('customNatalInputs').classList.add('hidden');
+
+          rebuildNatalAndRecalculate();
+          fetchBinanceData();
+        });
+      });
+
+      // 自訂交易對
+      document.getElementById('btnCustomSymbol').addEventListener('click', () => {
+        const val = document.getElementById('customSymbolInput').value.trim().toUpperCase();
+        if (!val) return;
+        state.symbol = val;
+        fetchBinanceData();
+      });
+
+      // 切換模擬/即時
+      document.getElementById('btnToggleMock').addEventListener('click', () => {
+        state.isMockMode = !state.isMockMode;
+        fetchBinanceData();
+      });
+      document.getElementById('btnRefreshMarket').addEventListener('click', fetchBinanceData);
+      document.getElementById('btnApplyMock').addEventListener('click', applyMockMarket);
+
+      // 月份切換
+      document.getElementById('btnPrevMonth').addEventListener('click', () => {
+        state.viewMonth--;
+        if (state.viewMonth < 0) { state.viewMonth = 11; state.viewYear--; }
+        state.selectedDay = 1;
+        rebuildNatalAndRecalculate();
+      });
+      document.getElementById('btnNextMonth').addEventListener('click', () => {
+        state.viewMonth++;
+        if (state.viewMonth > 11) { state.viewMonth = 0; state.viewYear++; }
+        state.selectedDay = 1;
+        rebuildNatalAndRecalculate();
+      });
+
+      // 設定面板折疊
+      document.getElementById('btnToggleSettings').addEventListener('click', () => {
+        document.getElementById('settingsPanel').classList.toggle('hidden');
+      });
+
+      // 權重滑桿即時重算
+      const sliderBindings = [
+        { id: 'wBaseScore', key: 'base', label: 'valBaseScore', fmt: v => v.toFixed(1) },
+        { id: 'wLu', key: 'lu', label: 'valLu', fmt: v => `+${v.toFixed(1)}` },
+        { id: 'wQuanKe', key: 'quanKe', label: 'valQuanKe', fmt: v => `+${v.toFixed(1)}` },
+        { id: 'wJi', key: 'ji', label: 'valJi', fmt: v => `-${v.toFixed(1)}` },
+        { id: 'wLunar', key: 'lunar', label: 'valLunar', fmt: v => `+${v.toFixed(1)}` },
+        { id: 'wDelta', key: 'delta', label: 'valDelta', fmt: v => v.toFixed(2) },
+        { id: 'wVetoDrop', key: 'vetoDrop', label: 'valVetoDrop', fmt: v => `${v}%` },
+        { id: 'wVetoVol', key: 'vetoVol', label: 'valVetoVol', fmt: v => `${v.toFixed(2)}x` }
+      ];
+
+      sliderBindings.forEach(b => {
+        document.getElementById(b.id).addEventListener('input', e => {
+          const val = parseFloat(e.target.value);
+          state.weights[b.key] = val;
+          document.getElementById(b.label).textContent = b.fmt(val);
+          calculateMonthEnergy();
+          renderCalendar();
+          renderWeeklySummary();
+          drawEnergyChart();
+          evaluateVetoAndRender();
+        });
+      });
+
+      // 恢復預設權重
+      document.getElementById('btnResetWeights').addEventListener('click', () => {
+        const defs = { wBaseScore: 5.0, wLu: 1.1, wQuanKe: 0.7, wJi: 1.2, wLunar: 0.6, wDelta: 0.75, wVetoDrop: -8, wVetoVol: 1.2 };
+        Object.entries(defs).forEach(([id, val]) => {
+          const el = document.getElementById(id);
+          el.value = val;
+          el.dispatchEvent(new Event('input'));
+        });
+        showToast('已恢復預設權重參數', '⚙️');
+      });
+
+      // 創世命盤切換
+      document.getElementById('natalPreset').addEventListener('change', e => {
+        state.natalKey = e.target.value;
+        document.getElementById('customNatalInputs').classList.toggle('hidden', state.natalKey !== 'CUSTOM');
+        rebuildNatalAndRecalculate();
+      });
+      ['customYear', 'customMonth', 'customDay', 'customHour'].forEach(id => {
+        document.getElementById(id).addEventListener('change', rebuildNatalAndRecalculate);
+      });
+
+      // 紫微命盤 Modal
+      const modal = document.getElementById('chartModal');
+      document.getElementById('btnOpenChartModal').addEventListener('click', () => {
+        renderZiWeiModal();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      document.getElementById('btnCloseChartModal').addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+      modal.addEventListener('click', e => {
+        if (e.target === modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      });
+
+      // 一鍵複製 Discord 戰報
+      document.getElementById('btnCopyDiscord').addEventListener('click', copyDiscordReport);
+
+      // 視窗縮放重繪 Canvas
+      window.addEventListener('resize', drawEnergyChart);
+    }
+
+    // 初始化啟動
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      rebuildNatalAndRecalculate();
+      fetchBinanceData();
+    });
+  </script>
+</body>
+</html>
